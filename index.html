@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>VIPER X PKG LIBRARY</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:radial-gradient(circle at top left,#0c2442,#060b14 60%);color:#f8fafc;min-height:100vh}
+header{background:rgba(16,26,44,.65);backdrop-filter:blur(16px);border-bottom:1px solid rgba(56,189,248,.3);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;direction:ltr}
+.logo{width:40px;height:40px;border-radius:10px;background:rgba(14,165,233,.2);border:1px solid #38bdf8;display:flex;align-items:center;justify-content:center}
+h1{font-size:1.05rem;color:#e0f2fe}
+.btn{background:linear-gradient(135deg,#0284c7,#0ea5e9);color:#fff;border:0;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.wrap{max-width:1200px;margin:0 auto;padding:18px}
+.bar{background:rgba(16,26,44,.5);border:1px solid rgba(56,189,248,.25);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;margin-bottom:16px;font-size:.85rem}
+.tabs{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto}
+.tab{background:rgba(16,26,44,.5);border:1px solid rgba(56,189,248,.25);color:#94a3b8;padding:8px 14px;border-radius:10px;cursor:pointer}
+.tab.active{background:#0ea5e9;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:rgba(16,26,44,.55);border:1px solid rgba(56,189,248,.25);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;height:145px;object-fit:cover;background:#0b1322}
+.cbody{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
+.modal.open{display:flex}
+.box{background:#0d172a;border:1px solid #38bdf8;border-radius:16px;width:100%;max-width:400px;padding:18px;display:flex;flex-direction:column;gap:10px}
+input,select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:#060b14;color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">🛡️</div><div><h1>VIPER X PKG LIBRARY</h1><small style="color:#38bdf8">المكتبة الشخصية</small></div></div>
+  <input id="q" placeholder="بحث... | Search" style="max-width:260px">
+  <button class="btn" onclick="openM()">+ إضافة لعبة | Add</button>
+</header>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab active" onclick="setC('All',this)">الكل</button>
+    <button class="tab" onclick="setC('Games',this)">ألعاب PS4</button>
+    <button class="tab" onclick="setC('Homebrew',this)">تطبيقات</button>
+    <button class="tab" onclick="setC('Updates',this)">تحديثات</button>
+  </div>
+  <div class="bar"><span>العدد: <b id="cnt">0</b></span><span id="st" style="color:#34d399">● متصل بالسحابة</span></div>
+  <div class="grid" id="grid">جاري الاتصال بقاعدة البيانات...</div>
+</div>
+<div class="modal" id="m"><div class="box">
+  <h3 style="color:#38bdf8">إضافة ملف PKG</h3>
+  <input id="p" type="password" placeholder="رمز الأمان: viper">
+  <input id="t" placeholder="اسم اللعبة">
+  <select id="c"><option value="Games">لعبة PS4</option><option value="Homebrew">تطبيق Homebrew</option><option value="Updates">تحديثات</option></select>
+  <input id="s" placeholder="الحجم (مثال: 40 GB)">
+  <input id="i" placeholder="رابط الصورة (اختياري)">
+  <input id="u" placeholder="رابط التحميل المباشر PKG">
+  <div style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="save()">حفظ</button><button class="btn" style="flex:1;background:#334155" onclick="closeM()">إلغاء</button></div>
+</div></div>
+
+<script>
+const DB_URL = "https://" + "https://googleapis.com";
+const API_KEY = "AIzaSyDK-eLLfDhUfp_M5Jh5j736pC1_Jy8A6Fc";
+let list = [], cat = "All";
+
+function openM(){ document.getElementById("m").classList.add("open"); }
+function closeM(){ document.getElementById("m").classList.remove("open"); }
+function setC(c, b){
+  cat = c;
+  document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  draw();
+}
+document.getElementById("q").oninput = draw;
+
+async function loadGames(){
+  try {
+    const res = await fetch(DB_URL + "?key=" + API_KEY);
+    const data = await res.json();
+    list = (data.documents || []).map(d => {
+      const f = d.fields || {};
+      return {
+        id: d.name.split("/").pop(),
+        t: f.t ? f.t.stringValue : "",
+        u: f.u ? f.u.stringValue : "",
+        cat: f.cat ? f.cat.stringValue : "Games",
+        s: f.s ? f.s.stringValue : "",
+        i: f.i ? f.i.stringValue : ""
+      };
+    });
+    draw();
+  } catch(e) {
+    document.getElementById("grid").innerHTML = "خطأ: " + e.message;
+  }
+}
+
+function draw(){
+  const v = document.getElementById("q").value.toLowerCase();
+  const f = list.filter(x => (cat === "All" || x.cat === cat) && x.t.toLowerCase().includes(v));
+  document.getElementById("cnt").textContent = f.length;
+  document.getElementById("grid").innerHTML = f.length ? f.map(x => `
+    <div class="card">
+      <img src="${x.i || 'https://unsplash.com'}">
+      <div class="cbody">
+        <b style="direction:ltr">${x.t}</b>
+        <small style="color:#94a3b8">${x.s || ''}</small>
+        <a class="btn" href="${x.u}" target="_blank">تحميل PKG</a>
+        <button onclick="del('${x.id}')" style="background:#dc2626;color:#fff;border:0;padding:5px;border-radius:6px;cursor:pointer">حذف</button>
+      </div>
+    </div>`).join("") : "المكتبة فارغة حالياً. اضغط (+ إضافة لعبة) للبدء!";
+}
+
+async function save(){
+  if(document.getElementById("p").value.trim() !== "viper") return alert("الرمز خطأ! اكتب viper");
+  const t = document.getElementById("t").value.trim();
+  const u = document.getElementById("u").value.trim();
+  if(!t || !u) return alert("اكتب الاسم والرابط!");
+  await fetch(DB_URL + "?key=" + API_KEY, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      fields: {
+        t: {stringValue: t},
+        u: {stringValue: u},
+        cat: {stringValue: document.getElementById("c").value},
+        s: {stringValue: document.getElementById("s").value.trim()},
+        i: {stringValue: document.getElementById("i").value.trim()}
+      }
+    })
+  });
+  closeM();
+  loadGames();
+}
+
+async function del(id){
+  if(prompt("رمز الأمان (viper):") !== "viper") return alert("الرمز خطأ!");
+  await fetch(DB_URL + "/" + id + "?key=" + API_KEY, { method: "DELETE" });
+  loadGames();
+}
+
+loadGames();
+</script>
+</body>
+</html>
